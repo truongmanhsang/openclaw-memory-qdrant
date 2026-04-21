@@ -15,7 +15,8 @@ import { randomUUID } from 'crypto';
 const MEMORY_CATEGORIES = ['fact', 'preference', 'decision', 'entity', 'other'];
 const DEFAULT_CAPTURE_MAX_CHARS = 500;
 const DEFAULT_MAX_MEMORY_SIZE = 1000;
-const VECTOR_DIM = 384; // all-MiniLM-L6-v2
+const EMBEDDING_MODEL = 'Xenova/bge-m3';
+const VECTOR_DIM = 1024; // bge-m3
 const SIMILARITY_THRESHOLDS = {
   DUPLICATE: 0.95,    // Duplicate detection
   HIGH: 0.7,          // High relevance
@@ -50,7 +51,15 @@ class MemoryDB {
     if (this.useMemoryFallback || this.initialized) return;
 
     try {
-      await this.client.getCollection(this.collectionName);
+      const collection = await this.client.getCollection(this.collectionName);
+      const configuredSize = collection?.config?.params?.vectors?.size;
+      if (typeof configuredSize === 'number' && configuredSize !== VECTOR_DIM) {
+        throw new Error(
+          `Qdrant collection "${this.collectionName}" uses vector size ${configuredSize}, `
+          + `but ${EMBEDDING_MODEL} requires ${VECTOR_DIM}. `
+          + 'Use a new collectionName or recreate the collection and re-index existing memories.'
+        );
+      }
     } catch (err) {
       // Create the collection only when it does not exist; rethrow all other errors.
       if (err.status === 404 || err.message?.includes('not found')) {
@@ -219,8 +228,8 @@ class Embeddings {
 
     for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
       try {
-        // Use a lightweight model (~25 MB on first download).
-        this.pipe = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2');
+        // Use a multilingual retrieval model; larger but stronger for semantic recall.
+        this.pipe = await pipeline('feature-extraction', EMBEDDING_MODEL);
         this.initAttempts = attempt;
         return;
       } catch (err) {

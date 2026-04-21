@@ -4,6 +4,9 @@
   "description": "OpenClaw plugin for semantic memory with Qdrant and Transformers.js",
   "type": "module",
   "main": "index.js",
+  "scripts": {
+    "benchmark:embeddings": "node scripts/benchmark-embeddings.js"
+  },
   "keywords": [
     "openclaw",
     "plugin",
